@@ -5,7 +5,7 @@ import { Schema } from "effect";
 import { cn } from "@/lib/utils";
 
 export const TIP_POPUP_CLASS =
-  "bg-foreground text-background z-50 w-fit rounded-md px-3 py-1.5 text-xs text-balance data-[starting-style]:opacity-0 transition-opacity";
+  "bg-foreground text-background z-50 w-fit rounded-md px-3 py-1.5 text-xs text-balance origin-(--transform-origin) transition-[opacity,scale] duration-[125ms] ease-out-strong starting:opacity-0 starting:scale-[0.97] data-instant:transition-none";
 
 const TipMessage = UiSchema.TaggedEnum({
   RequestedOpenTooltip: {},

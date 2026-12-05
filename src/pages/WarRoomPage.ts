@@ -1,5 +1,5 @@
 import { Subscription, UiSchema } from "@effect/ui";
-import { Tabs } from "@effect/ui-kit";
+import { Tabs, TooltipProvider } from "@effect/ui-kit";
 import { Html, HtmlSubscription } from "@effect/ui/html";
 import { Schema, Stream } from "effect";
 import { PanelTopClose, PanelTopOpen, RotateCw } from "lucide";
@@ -231,17 +231,23 @@ const Roster = (
       h.div
         .class("-mx-2 overflow-x-auto px-2 [scrollbar-width:none] sm:mx-0 sm:px-0 @6xl:hidden")
         .children(SecondaryFilters(h, members, controls)),
-    DataTable(h, {
-      columns: rosterColumns(layoutOf(model), context),
-      rows: visible,
-      rowId: (member) => String(member.id),
-      sort: model.sort[side],
-      onSort: (sort) => WarRoomPageMessage.ClickedSort({ sort }),
-      isPinned: (member) => context.pinned.has(member.id),
-      rowClass: side === "enemy" ? (member) => enemyRowClass(member, model.now) : undefined,
-      grouping: settings.groupByStatus ? rosterGrouping(side, model.now) : undefined,
-      class:
-        "-mx-2 rounded-none border-0 border-t sm:-mx-3 max-md:[&_thead]:hidden md:[&_td]:text-sm md:[&_table]:table-fixed md:[&_td]:px-3.5 md:[&_th]:px-3.5 [&_thead_tr]:bg-muted/40 [&_thead_tr]:hover:bg-muted/40",
+    // Once one activity tooltip has shown, the next row's opens at once instead of waiting.
+    TooltipProvider(h, {
+      key: side,
+      props: {},
+      view: () =>
+        DataTable(h, {
+          columns: rosterColumns(layoutOf(model), context),
+          rows: visible,
+          rowId: (member) => String(member.id),
+          sort: model.sort[side],
+          onSort: (sort) => WarRoomPageMessage.ClickedSort({ sort }),
+          isPinned: (member) => context.pinned.has(member.id),
+          rowClass: side === "enemy" ? (member) => enemyRowClass(member, model.now) : undefined,
+          grouping: settings.groupByStatus ? rosterGrouping(side, model.now) : undefined,
+          class:
+            "-mx-2 rounded-none border-0 border-t sm:-mx-3 max-md:[&_thead]:hidden md:[&_td]:text-sm md:[&_table]:table-fixed md:[&_td]:px-3.5 md:[&_th]:px-3.5 [&_thead_tr]:bg-muted/40 [&_thead_tr]:hover:bg-muted/40",
+        }),
     }),
     hasFilters(filters) &&
       h.div.class("flex items-center justify-between text-xs text-muted-foreground").children(

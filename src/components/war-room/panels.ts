@@ -19,6 +19,17 @@ export const Panel = <M>(h: Html.H<M>, className?: string | false) =>
     cn("@container flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3 sm:p-4", className),
   );
 
+/**
+ * A bar's fill spans the whole track and slides in from the left, so a new value moves it
+ * with a transform instead of animating its width.
+ */
+const FILL_CLASS =
+  "h-full w-full rounded-full transition-transform duration-300 ease-out-strong motion-reduce:transition-none";
+
+const fillStyle = (percent: number) => ({
+  transform: `translateX(${Math.max(0, Math.min(100, percent)) - 100}%)`,
+});
+
 // ---------------------------------------------------------------------------
 // You
 // ---------------------------------------------------------------------------
@@ -54,11 +65,7 @@ const KeyFigure = <M>(
         ),
       h.div
         .class("mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted")
-        .children(
-          h.div
-            .class(cn("h-full rounded-full transition-[width] duration-500", options.fill))
-            .style({ width: `${Math.max(0, Math.min(100, options.percent))}%` }),
-        ),
+        .children(h.div.class(cn(FILL_CLASS, options.fill)).style(fillStyle(options.percent))),
       h.div
         .class("mt-1 truncate text-xs text-muted-foreground tabular-nums")
         .children(options.detail),
@@ -296,11 +303,7 @@ const ChainBody = <M>(
     h.div.children(
       h.div
         .class("h-1.5 overflow-hidden rounded-full bg-muted")
-        .children(
-          h.div
-            .class(cn("h-full rounded-full transition-[width] duration-500", URGENCY_FILL[urgency]))
-            .style({ width: `${percent}%` }),
-        ),
+        .children(h.div.class(cn(FILL_CLASS, URGENCY_FILL[urgency])).style(fillStyle(percent))),
       h.div
         .class(
           "mt-1 flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground tabular-nums",
@@ -582,13 +585,8 @@ export const WarBar = <M>(h: Html.H<M>, faction: Faction | undefined, now: numbe
                 })
                 .children(
                   h.div
-                    .class(
-                      cn(
-                        "h-full rounded-full transition-[width] duration-700",
-                        lead >= 0 ? "bg-emerald-500" : "bg-rose-500",
-                      ),
-                    )
-                    .style({ width: `${progress * 100}%` }),
+                    .class(cn(FILL_CLASS, lead >= 0 ? "bg-emerald-500" : "bg-rose-500"))
+                    .style(fillStyle(progress * 100)),
                 ),
               h.div
                 .class(

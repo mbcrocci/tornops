@@ -524,7 +524,7 @@ export const Chip = <M>(
     .on("click", options.onClick)
     .class(
       cn(
-        "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium ring-inset transition-[color,background-color,box-shadow,scale] duration-150 ease-out-strong outline-none active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring",
         // Borderless until switched on, so the filters stay quieter than the list they filter.
         options.pressed
           ? cn(

@@ -66,27 +66,43 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-@keyframes chain-critical-flash {
-  0%,
-  100% {
-    background-color: color-mix(in oklab, #ef4444 8%, var(--card));
-    box-shadow: 0 0 0 1px color-mix(in oklab, #ef4444 55%, transparent);
-  }
-  50% {
-    background-color: color-mix(in oklab, #ef4444 22%, var(--card));
-    box-shadow: 0 0 1.25rem color-mix(in oklab, #ef4444 35%, transparent);
-  }
+/* A strong ease-out for UI motion: moves at once, settles softly. */
+@theme {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+/* The critical chain pulse fades a pseudo-element's opacity, which runs on the compositor,
+   instead of repainting the card's background and a blurred shadow on every frame. */
 .chain-critical-flash {
+  position: relative;
+  isolation: isolate;
+  background-color: color-mix(in oklab, #ef4444 8%, var(--card));
+  box-shadow: 0 0 0 1px color-mix(in oklab, #ef4444 55%, transparent);
+}
+
+.chain-critical-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: color-mix(in oklab, #ef4444 15%, transparent);
+  box-shadow: 0 0 1.25rem color-mix(in oklab, #ef4444 35%, transparent);
+  opacity: 0;
   animation: chain-critical-flash 900ms ease-in-out infinite;
 }
 
+@keyframes chain-critical-flash {
+  50% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .chain-critical-flash {
+  .chain-critical-flash::after {
     animation: none;
-    background-color: color-mix(in oklab, #ef4444 14%, var(--card));
-    box-shadow: 0 0 0 1px color-mix(in oklab, #ef4444 55%, transparent);
+    opacity: 0.5;
   }
 }
 
