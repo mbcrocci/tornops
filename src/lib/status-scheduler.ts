@@ -1,21 +1,27 @@
 import { statusRefetchDelay } from "./bounties";
 import type { StatusClass } from "./faction";
 
-type Entry = {
-  status?: StatusClass | undefined;
+type Entry<T> = {
+  value?: T | undefined;
   checkedAt: number;
   nextCheckAt: number;
   failed: boolean;
 };
 
-export type StatusSnapshot = {
-  statuses: Record<number, StatusClass>;
+export type PlayerSnapshot<T> = {
+  values: Record<number, T>;
   failed: number[];
   checking: number[];
 };
 
-type Options = {
-  fetchStatus: (playerId: number) => Promise<StatusClass>;
+export type StatusSnapshot = PlayerSnapshot<StatusClass>;
+
+type Options<T> = {
+  fetch: (playerId: number) => Promise<T>;
+  /** Milliseconds until a player is due again, from what their last check returned. */
+  refetchDelay: (value: T | undefined, refreshInterval: number, now: number) => number;
+  /** A value that says nothing any more, such as a hospital stay that has ended. */
+  hasExpired?: (value: T, now: number) => boolean;
   /** Resolves once the next request may be sent, e.g. a rate-limit throttle. */
   acquire: () => Promise<void>;
   refreshInterval: number;
@@ -26,14 +32,15 @@ type Options = {
 const IDLE_POLL = 5_000;
 
 /**
- * Keeps player statuses fresh within the rate limit. Priority players (the page on screen)
+ * Keeps something per player fresh within the rate limit, such as their status or their
+ * bounties. Priority players (the page on screen)
  * are always checked first. In the background, players never checked come first (in
  * `order`), then whoever is most overdue, so every player is eventually rechecked instead
- * of the top of the list hogging the budget. Each status is due again when
- * `statusRefetchDelay` says so.
+ * of the top of the list hogging the budget. Each player is due again when `refetchDelay`
+ * says so.
  */
-export class StatusScheduler {
-  private entries = new Map<number, Entry>();
+export class PlayerScheduler<T> {
+  private entries = new Map<number, Entry<T>>();
   private inFlight = new Set<number>();
   private priority: number[] = [];
   private order: number[] = [];
@@ -46,7 +53,7 @@ export class StatusScheduler {
   private readonly concurrency: number;
   private readonly now: () => number;
 
-  constructor(private options: Options) {
+  constructor(private options: Options<T>) {
     this.concurrency = options.concurrency ?? 2;
     this.now = options.now ?? Date.now;
   }
@@ -67,22 +74,30 @@ export class StatusScheduler {
         entry.checkedAt +
         (entry.failed
           ? refreshInterval
-          : statusRefetchDelay(entry.status, refreshInterval, entry.checkedAt));
+          : this.options.refetchDelay(entry.value, refreshInterval, entry.checkedAt));
     }
     this.wakeAll();
   }
 
-  /** Marks every known status as due, so they are all checked again. */
+  /** Marks every known player as due, so they are all checked again. */
   refreshAll() {
     for (const entry of this.entries.values()) entry.nextCheckAt = 0;
     this.wakeAll();
   }
 
-  getStatus(playerId: number): StatusClass | undefined {
-    const status = this.entries.get(playerId)?.status;
-    // A hospital or jail stay that has ended no longer says anything.
-    if (status && status.until > 0 && status.until * 1000 <= this.now()) return undefined;
-    return status;
+  /** Marks the given players as due, so they are checked again next. */
+  refresh(playerIds: ReadonlyArray<number>) {
+    for (const playerId of playerIds) {
+      const entry = this.entries.get(playerId);
+      if (entry) entry.nextCheckAt = 0;
+    }
+    this.wakeAll();
+  }
+
+  get(playerId: number): T | undefined {
+    const value = this.entries.get(playerId)?.value;
+    if (value !== undefined && this.options.hasExpired?.(value, this.now())) return undefined;
+    return value;
   }
 
   hasFailed(playerId: number) {
@@ -102,15 +117,15 @@ export class StatusScheduler {
 
   getVersion = () => this.version;
 
-  /** Every status known so far, which checks failed, and which are running now. */
-  snapshot(): StatusSnapshot {
-    const statuses: Record<number, StatusClass> = {};
+  /** Every value known so far, which checks failed, and which are running now. */
+  snapshot(): PlayerSnapshot<T> {
+    const values: Record<number, T> = {};
     const failed: number[] = [];
     for (const [playerId, entry] of this.entries) {
-      if (entry.status) statuses[playerId] = entry.status;
+      if (entry.value !== undefined) values[playerId] = entry.value;
       if (entry.failed) failed.push(playerId);
     }
-    return { statuses, failed, checking: [...this.inFlight] };
+    return { values, failed, checking: [...this.inFlight] };
   }
 
   /** The next player to check: due priority players first, then the background. */
@@ -188,19 +203,19 @@ export class StatusScheduler {
     this.emit();
     const entry = this.entries.get(playerId);
     try {
-      const status = await this.options.fetchStatus(playerId);
+      const value = await this.options.fetch(playerId);
       const checkedAt = this.now();
       this.entries.set(playerId, {
-        status,
+        value,
         failed: false,
         checkedAt,
         nextCheckAt:
-          checkedAt + statusRefetchDelay(status, this.options.refreshInterval, checkedAt),
+          checkedAt + this.options.refetchDelay(value, this.options.refreshInterval, checkedAt),
       });
     } catch {
       const checkedAt = this.now();
       this.entries.set(playerId, {
-        status: entry?.status,
+        value: entry?.value,
         failed: true,
         checkedAt,
         nextCheckAt: checkedAt + this.options.refreshInterval,
@@ -230,6 +245,29 @@ export class StatusScheduler {
   private emit() {
     this.version++;
     for (const listener of this.listeners) listener();
+  }
+}
+
+type StatusOptions = Omit<Options<StatusClass>, "fetch" | "refetchDelay" | "hasExpired"> & {
+  fetchStatus: (playerId: number) => Promise<StatusClass>;
+};
+
+/**
+ * Keeps player statuses fresh. Hospital and jail stays are checked when they end, and are
+ * forgotten once they have.
+ */
+export class StatusScheduler extends PlayerScheduler<StatusClass> {
+  constructor({ fetchStatus, ...options }: StatusOptions) {
+    super({
+      ...options,
+      fetch: fetchStatus,
+      refetchDelay: statusRefetchDelay,
+      hasExpired: (status, now) => status.until > 0 && status.until * 1000 <= now,
+    });
+  }
+
+  getStatus(playerId: number): StatusClass | undefined {
+    return this.get(playerId);
   }
 }
 

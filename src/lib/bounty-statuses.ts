@@ -1,6 +1,6 @@
 import { type Bounty, createThrottle } from "@/lib/bounties";
 import type { StatusClass } from "@/lib/faction";
-import { StatusScheduler } from "@/lib/status-scheduler";
+import { PlayerScheduler, StatusScheduler } from "@/lib/status-scheduler";
 import { createTornGet } from "@/lib/torn-request";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -73,6 +73,38 @@ export function getScheduler(key: string, refreshInterval: number) {
       refreshInterval,
     });
     schedulers.set(key, scheduler);
+  }
+  return scheduler;
+}
+
+/** The bounties listed on a player right now. */
+const getPlayerBounties = async (key: string, playerId: number): Promise<Bounty[]> => {
+  const data = await tornGet(`https://api.torn.com/v2/user/${playerId}/bounties`, key, {
+    slotAcquired: true,
+  });
+  if (!Array.isArray(data.bounties)) {
+    throw new Error("Torn API returned incomplete bounty data");
+  }
+  return data.bounties as Bounty[];
+};
+
+const bountySchedulers = new Map<string, PlayerScheduler<Bounty[]>>();
+
+/**
+ * One scheduler per key for the bounties on our own members. It shares the bounty page's
+ * rate limit, and only the members the page asks about are checked.
+ */
+export function getMemberBountyScheduler(key: string, refreshInterval: number) {
+  let scheduler = bountySchedulers.get(key);
+  if (!scheduler) {
+    scheduler = new PlayerScheduler<Bounty[]>({
+      fetch: (playerId) => getPlayerBounties(key, playerId),
+      acquire: () => throttle(),
+      refetchDelay: (_bounties, interval) => interval,
+      refreshInterval,
+      concurrency: 1,
+    });
+    bountySchedulers.set(key, scheduler);
   }
   return scheduler;
 }

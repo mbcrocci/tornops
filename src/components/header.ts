@@ -2,7 +2,7 @@ import { UiSchema, type View } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Activity, Crosshair, Radio, Swords } from "lucide";
+import { Activity, Crosshair, HeartPulse, Radio, Swords } from "lucide";
 import { isLoggedIn, Settings } from "@/domain/Settings";
 import { GetUser } from "@/queries/torn";
 import { AppRoute } from "@/routes";
@@ -17,6 +17,12 @@ const LINKS = [
   // The payout page belongs with the report, so its link stays lit there too.
   { route: AppRoute.WarReport(), tag: "WarReport", label: "War report", icon: Swords },
   { route: AppRoute.Bounties(), tag: "Bounties", label: "Bounties", icon: Crosshair },
+  {
+    route: AppRoute.FactionHealth(),
+    tag: "FactionHealth",
+    label: "Faction health",
+    icon: HeartPulse,
+  },
 ] as const;
 
 /** War banner with a tally cut into it. Uses currentColor, so it follows the theme. */

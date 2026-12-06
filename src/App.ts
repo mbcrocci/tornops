@@ -42,6 +42,9 @@ const WarPayoutPage = Component.lazy("WarPayoutPage", () =>
 const BountiesPage = Component.lazy("BountiesPage", () =>
   import("@/pages/BountiesPage").then((module) => module.BountiesPage),
 );
+const FactionHealthPage = Component.lazy("FactionHealthPage", () =>
+  import("@/pages/FactionHealthPage").then((module) => module.FactionHealthPage),
+);
 
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
@@ -118,6 +121,7 @@ const pageTitle = (route: AppRoute): string | undefined =>
     WarReport: () => "War report",
     WarPayout: () => "War payout",
     Bounties: () => "Bounties",
+    FactionHealth: () => "Faction health",
     NotFound: () => "Not found",
   });
 
@@ -273,6 +277,12 @@ export const AppNoDeps = Html.component({
                 key: AppRoute.printPath(route),
                 props: { settings },
                 onEmit: onSettings,
+                fallback: (result) => PageFallback(result, h),
+              }),
+            FactionHealth: (route) =>
+              FactionHealthPage(h, {
+                key: AppRoute.printPath(route),
+                props: { settings },
                 fallback: (result) => PageFallback(result, h),
               }),
             NotFound: () =>

@@ -127,7 +127,7 @@ const BountiesPageDef = Html.component({
   events: BountiesPageEvents,
   restore: (model): BountiesPageModel => ({
     ...model,
-    snapshot: { statuses: {}, failed: [], checking: [] },
+    snapshot: { values: {}, failed: [], checking: [] },
   }),
   queries: {
     bounties: {
@@ -312,7 +312,7 @@ const viewOf = (settings: Settings, model: BountiesPageModel, queries: Queries) 
   const maxFF = settings.ffscouterKey ? (settings.bountyMaxFF ?? undefined) : undefined;
   const candidates = targets.filter((target) => withinFF(ffsById.get(target.id), maxFF));
   const candidateIds = candidates.map((target) => target.id);
-  const statusOf = (id: number) => liveStatus(model.snapshot.statuses[id], model.now);
+  const statusOf = (id: number) => liveStatus(model.snapshot.values[id], model.now);
   // Players whose status is not known yet are hidden until the crawler reaches them.
   const rows: BountyRow[] = candidates
     .map((target) => ({ ...target, ffs: ffsById.get(target.id), status: statusOf(target.id) }))
@@ -343,7 +343,7 @@ const Field = (h: H, id: string, label: string) => Label(h, { for: id }).childre
 export const BountiesPage = BountiesPageDef.make({
   init: ($) => ({
     now: Math.floor(Date.now() / 1000),
-    snapshot: { statuses: {}, failed: [], checking: [] },
+    snapshot: { values: {}, failed: [], checking: [] },
     sort: { id: "reward", desc: true },
     page: 0,
     minRewardInput: String($.props.settings.bountyMinReward ?? ""),

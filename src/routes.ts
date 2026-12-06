@@ -15,6 +15,7 @@ export const AppRoute = Route.union(
       },
     }),
     Bounties: Route.make("/bounties"),
+    FactionHealth: Route.make("/faction-health"),
     NotFound: Route.make("/*"),
   },
   // The war report was called the attack history. Old bookmarks still land on it.
